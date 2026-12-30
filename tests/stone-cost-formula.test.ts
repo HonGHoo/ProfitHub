@@ -40,6 +40,7 @@ beforeAll(async () => {
 function verifyBreakdown(row: StoneSourceRow) {
   const detail = row.actionBreakdown!
   expect(detail).toBeDefined()
+  expect(detail.inputs.find(input => input.hrid === row.hrid)?.unitPrice).toBe(row.buyPrice)
   expect(detail.inputs.reduce((sum, item) => sum + item.subtotal, 0)).toBeCloseTo(detail.totalCost, 4)
   expect(detail.byproducts.reduce((sum, item) => sum + item.subtotal, 0)).toBeCloseTo(row.byproductIncome, 4)
   expect(detail.stoneCount * detail.stoneDropRate * detail.successRate).toBeCloseTo(row.stonesPerAction, 10)
@@ -49,10 +50,12 @@ function verifyBreakdown(row: StoneSourceRow) {
 it("reconciles every displayed input and after-tax byproduct with both leaderboard methods", () => {
   for (const sellTaxFactor of [0.96, 1]) {
     for (const includeRare of [true, false]) {
-      const rows = compute({ catalystRank: -1, sellTaxFactor, includeRare, craftMode: true }).rows.filter(row => row.stonesPerAction > 0)
-      expect(rows.some(row => row.method === "transmute")).toBe(true)
-      expect(rows.some(row => row.method === "decompose")).toBe(true)
-      rows.forEach(verifyBreakdown)
+      for (const craftMode of [true, false]) {
+        const rows = compute({ catalystRank: -1, sellTaxFactor, includeRare, craftMode }).rows.filter(row => row.stonesPerAction > 0)
+        expect(rows.some(row => row.method === "transmute")).toBe(true)
+        expect(rows.some(row => row.method === "decompose")).toBe(true)
+        rows.forEach(verifyBreakdown)
+      }
     }
   }
 })
@@ -72,6 +75,8 @@ it("贤者路径按腰带威力抵扣自制装备费用和催化剂用量，市�
     .find(r => r.useCraft && (r.marketAsk ?? 0) > 0 && r.stonesPerAction > 0 && r.craftBreakdown?.prosperityCoin)!
   expect(row).toBeDefined()
   const original = before.find(r => r.hrid === row.hrid)!
+  expect(row.craftBreakdown!.prosperityCoin).toBeLessThanOrEqual(row.craftBreakdown!.teaCost)
+  expect(original.buyPrice).toBeCloseTo(original.craftBreakdown!.items.reduce((sum, item) => sum + item.subtotal, 0) + original.craftBreakdown!.teaCost, 5)
   expect(row.buyPrice).toBeCloseTo(original.buyPrice - row.craftBreakdown!.prosperityCoin, 5)
   const catalyst = (r: StoneSourceRow) => r.actionBreakdown!.inputs.find(i => i.hrid.includes("catalyst"))!.count
   expect(catalyst(row)).toBeCloseTo(catalyst(original) * (1 - 0.03 * 1.1), 8)
@@ -80,6 +85,7 @@ it("贤者路径按腰带威力抵扣自制装备费用和催化剂用量，市�
   expect(market.buyPrice).toBe(original.marketAsk)
   const wrapper = mount(Formula, { props: { row }, global: { plugins: [i18n] } })
   expect(wrapper.text()).toContain("招财")
+  expect(wrapper.text()).toContain("制作茶费")
   wrapper.unmount()
 })
 

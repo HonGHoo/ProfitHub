@@ -384,13 +384,8 @@ export function computeStoneLeaderboard(opts: { catalystRank: number, sellTaxFac
   const rows: StoneSourceRow[] = []
   let excludedCount = 0
   for (const cand of candidates) {
-    // 来源多为可强化装备：挂单常在 +N 档而 0 档无单，转化/分解又不看强化等级，
-    // 故买价取全等级最低卖单（跨档买最便宜的，只看 0 档会把能买到的来源误标「无单」）
-    let marketAsk = -1
-    for (let lv = 0; lv <= 20; lv++) {
-      const a = getPriceOf(cand.hrid, lv).ask
-      if (typeof a === "number" && a > 0 && (marketAsk < 0 || a < marketAsk)) marketAsk = a
-    }
+    // 原版炼金计算器按 +0 计价。跨档最低价不能用于反推 +0 的装备标准价。
+    const marketAsk = getPriceOf(cand.hrid, 0).ask
     const craftBreakdown = getMaterialCostBreakdownOf(cand.hrid, opts.materialPriceStatusOverrides?.[cand.hrid], undefined, opts.materialPriceOverrides?.[cand.hrid])
     const craftCost = craftBreakdown?.total ?? -1
     // 生效买价：勾选「买材料自制」时一律按材料成本计（无制造配方的回退市场价）；
@@ -401,14 +396,22 @@ export function computeStoneLeaderboard(opts: { catalystRank: number, sellTaxFac
     const hasCustomBuyPrice = typeof customBuyPrice === "number" && Number.isFinite(customBuyPrice) && customBuyPrice >= 0
     if (hasCustomBuyPrice) {
       buyPrice = customBuyPrice
-    } else if (opts.craftMode && craftBreakdown) {
+    } else if (opts.craftMode && craftCost >= 0) {
       buyPrice = craftCost
       useCraft = true
     } else if (marketAsk >= 0) {
       buyPrice = marketAsk
     } else {
-      buyPrice = craftCost > 0 ? craftCost : getCraftCostOf(cand.hrid)
-      useCraft = buyPrice > 0
+      // 没有 +0 报价时使用原版递归估价，不套用主动自制才有的工匠与茶费。
+      buyPrice = getCraftCostOf(cand.hrid)
+      useCraft = buyPrice >= 0
+      // 连自制也不可用时才尝试其他强化等级，并将实际报价传给计算器。
+      if (!useCraft) {
+        for (let lv = 1; lv <= 20; lv++) {
+          const ask = getPriceOf(cand.hrid, lv).ask
+          if (ask > 0 && (buyPrice < 0 || ask < buyPrice)) buyPrice = ask
+        }
+      }
     }
     if (!(buyPrice >= 0)) {
       excludedCount++
@@ -417,7 +420,7 @@ export function computeStoneLeaderboard(opts: { catalystRank: number, sellTaxFac
     }
     const ranks = opts.catalystRank === -1 ? [0, 1, 2] : [opts.catalystRank]
     // 自制计价时把生效价锁进计算器（immutable 优先级最高，覆盖台账/市场价）
-    const ingredientPriceConfigList = useCraft || hasCustomBuyPrice
+    const ingredientPriceConfigList = useCraft || hasCustomBuyPrice || marketAsk < 0
       ? [{ hrid: cand.hrid, immutable: true, price: buyPrice }]
       : []
     let best: StoneSourceRow | null = null
@@ -439,7 +442,8 @@ export function computeStoneLeaderboard(opts: { catalystRank: number, sellTaxFac
       const byproductIncome = calc.income * succ - stoneValuePerAttempt
       const costPerStone = (calc.cost - byproductIncome) / stonesPerAction
       if (!Number.isFinite(costPerStone)) continue
-      const sourceCount = calc.ingredientListWithPrice.find(item => item.hrid === cand.hrid)?.count ?? 0
+      const source = calc.ingredientListWithPrice.find(item => item.hrid === cand.hrid)!
+      const sourceCount = source.count
       const actionBreakdown: StoneActionCostBreakdown = {
         successRate: succ,
         sellTaxFactor: opts.sellTaxFactor,
@@ -454,7 +458,7 @@ export function computeStoneLeaderboard(opts: { catalystRank: number, sellTaxFac
         stoneDropRate: stoneEntry.rate ?? 1,
         totalCost: calc.cost
       }
-      const row: StoneSourceRow = { hrid: cand.hrid, method: cand.method, catalystRankUsed: rank, stonesPerAction, sourceCount, buyPrice, useCraft, customBuyPrice: hasCustomBuyPrice, marketAsk, craftCost, craftBreakdown, byproductIncome, costPerStone, actionBreakdown }
+      const row: StoneSourceRow = { hrid: cand.hrid, method: cand.method, catalystRankUsed: rank, stonesPerAction, sourceCount, buyPrice: source.price, useCraft, customBuyPrice: hasCustomBuyPrice || (!useCraft && marketAsk >= 0 && source.price !== marketAsk), marketAsk, craftCost, craftBreakdown, byproductIncome, costPerStone, actionBreakdown }
       if (!best || row.costPerStone < best.costPerStone) best = row
     }
     if (best) rows.push(best)

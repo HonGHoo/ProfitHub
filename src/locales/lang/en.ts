@@ -17,6 +17,12 @@ export default {
   "装备标准价": "Equipment Reference Price",
   "贤者成本（单颗净成本）": "Stone Cost (Net per Stone)",
   "差价": "Spread",
+  "制作茶费": "Crafting tea cost",
+  "招财抵扣茶费": "Prosperity tea credit",
+  "自制节省": "Savings vs. buying",
+  "卖出盈亏": "Resale P/L",
+  "直接买入单价 − 单颗净成本": "Purchase price − net cost per stone",
+  "贤者之石设置价扣除所选税费后 − 单颗净成本": "Configured sale price after applicable tax − net cost per stone",
   "装备标准价：贤者税后期望收入加副产物抵扣，减去催化剂等额外成本。": "Equipment reference price: expected stone proceeds after tax plus byproduct credits, minus catalyst and other extra costs.",
   // 系统提示
   "获取数据第{0}次失败，正在重试...": "Failed to get data count {0}, retrying...",

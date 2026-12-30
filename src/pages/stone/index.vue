@@ -437,7 +437,6 @@ function materialCountText(row: StoneSourceRow, index: number) {
 }
 
 const costPerStoneTooltip = t("单颗净成本：（买价 + 催化剂 − 副产物抵扣）÷ 平均每次出几颗，即搞到一颗石头实际花的钱。排行榜按它从便宜到贵排。")
-const priceDifferenceTooltip = t("价差：贤者之石设置价（税后到手）− 单颗净成本。绿色 = 自己做再卖比直接买一颗便宜，赚的就是这个数；红色 = 不如直接买。")
 
 function catalystHridOf(row: { method: string, catalystRankUsed: number }): string | null {
   if (row.catalystRankUsed === 2) return "/items/prime_catalyst"
@@ -771,7 +770,8 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
                 <div class="cost-popover-footer" :class="{ 'has-formula': formulaVisibleHrids.has(row.hrid) }">
                   <div class="cost-summary">
                     <div v-if="row.craftBreakdown" class="font-bold">
-                      <span v-if="row.craftBreakdown.prosperityCoin">{{ t('Prosperity') }} −{{ Format.money(row.craftBreakdown.prosperityCoin) }} · </span>
+                      <span v-if="row.craftBreakdown.teaCost">{{ t('制作茶费') }} +{{ Format.money(row.craftBreakdown.teaCost) }} · </span>
+                      <span v-if="row.craftBreakdown.prosperityCoin">{{ t('招财抵扣茶费') }} −{{ Format.money(row.craftBreakdown.prosperityCoin) }} · </span>
                       {{ t('合计') }} {{ row.craftBreakdown.total < 0 ? '—' : Format.money(row.craftBreakdown.total) }}
                     </div>
                     <el-button size="small" :aria-expanded="formulaVisibleHrids.has(row.hrid)" @click="toggleCostFormula(row.hrid)">
@@ -820,16 +820,28 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
             <span class="font-bold">{{ row.stonesPerAction === 0 ? '—' : Format.price(row.costPerStone) }}</span>
           </template>
         </el-table-column>
-        <el-table-column align="right" width="120">
+        <el-table-column align="right" min-width="120">
+          <template #header>
+            <el-tooltip placement="top" effect="light" :content="t('直接买入单价 − 单颗净成本')">
+              <span>{{ t('自制节省') }} <el-icon><Warning /></el-icon></span>
+            </el-tooltip>
+          </template>
+          <template #default="{ row }">
+            <span :class="stoneResult.stoneAsk >= row.costPerStone ? 'color-green' : 'color-red'">
+              {{ stoneResult.stoneAsk >= 0 && row.stonesPerAction > 0 ? Format.money(stoneResult.stoneAsk - row.costPerStone) : "—" }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column align="right" min-width="120">
           <template #header>
             <el-tooltip placement="top" effect="light">
               <template #content>
                 <div style="max-width: 320px">
-                  {{ priceDifferenceTooltip }}
+                  {{ t('贤者之石设置价扣除所选税费后 − 单颗净成本') }}
                 </div>
               </template>
               <div style="display: flex; justify-content: flex-end; align-items: center; gap: 5px">
-                <div>{{ t('差价') }}</div>
+                <div>{{ t('卖出盈亏') }}</div>
                 <el-icon><Warning /></el-icon>
               </div>
             </el-tooltip>

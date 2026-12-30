@@ -5,6 +5,7 @@ import { getMaterialCostBreakdownOf, getMaterialCostOf, isMaterialPriceSelection
 const state = vi.hoisted(() => ({
   artisan: 0.1,
   prosperity: 0,
+  teaPrice: 0,
   buyStatus: "ASK",
   sellStatus: "BID",
   timestamp: 1
@@ -15,11 +16,13 @@ vi.mock("@/common/apis/game", () => ({
   getActionDetailOf: (hrid: string) => hrid === "/actions/crafting/test_item"
     ? {
         upgradeItemHrid: "/items/base_item",
+        baseTimeCost: 6e9,
+        levelRequirement: { level: 100 },
         outputItems: [{ itemHrid: "/items/test_item", count: 1 }],
         inputItems: [{ itemHrid: "/items/material", count: 10 }]
       }
     : hrid === "/actions/crafting/material"
-      ? { inputItems: [{ itemHrid: "/items/raw", count: 2 }] }
+      ? { inputItems: [{ itemHrid: "/items/raw", count: 2 }], baseTimeCost: 6e9, levelRequirement: { level: 100 } }
       : undefined,
   getPriceOf: (hrid: string, _level: number, buyStatus: string = state.buyStatus) => ({
     ask: hrid === "/items/base_item" ? 100 : hrid === "/items/raw" ? (buyStatus === "BID" ? 4 : 6) : hrid === "/items/material" ? (buyStatus === "BID" ? 15 : 20) : -1
@@ -27,6 +30,8 @@ vi.mock("@/common/apis/game", () => ({
 }))
 
 vi.mock("@/common/apis/player", () => ({
+  getPlayerLevelOf: () => 100,
+  getTeaIngredientList: ({ consumePH }: { consumePH: number }) => [{ count: 12 / consumePH, marketPrice: state.teaPrice }],
   getTalismanStatOf: () => state.prosperity,
   getBuffOf: (_action: string, type: string) => type === "Artisan" ? state.artisan : 0
 }))
@@ -48,6 +53,7 @@ describe("single-step manufacture cost", () => {
   beforeEach(() => {
     state.artisan = 0.1
     state.prosperity = 0
+    state.teaPrice = 0
     state.timestamp++
   })
 
@@ -56,6 +62,7 @@ describe("single-step manufacture cost", () => {
     expect(getMaterialCostBreakdownOf("/items/test_item")).toEqual({
       action: "crafting",
       artisanBuff: 0.1,
+      teaCost: 0,
       prosperityCoin: 0,
       items: [
         {
@@ -87,16 +94,20 @@ describe("single-step manufacture cost", () => {
     })
   })
 
-  it("updates the net price when only the belt changes and caps the credit at cost", () => {
+  it("摊销制作茶费，招财最多抵扣茶费，不影响材料本金", () => {
     expect(getMaterialCostOf("/items/test_item")).toBe(280)
+    state.teaPrice = 500
+    expect(getMaterialCostOf("/items/test_item")).toBe(290)
     state.prosperity = 0.066
     const breakdown = getMaterialCostBreakdownOf("/items/test_item")!
-    expect(breakdown.total).toBeCloseTo(273.4)
+    expect(breakdown.total).toBeCloseTo(283.4)
     expect(breakdown.prosperityCoin).toBeCloseTo(6.6)
-    const prices = { "/items/base_item": 1, "/items/material": 0 }
-    expect(getMaterialCostBreakdownOf("/items/test_item", {}, undefined, prices)?.total).toBe(0)
-    state.prosperity = 0
+    state.teaPrice = 100
     expect(getMaterialCostOf("/items/test_item")).toBe(280)
+    const prices = { "/items/base_item": 1, "/items/material": 0 }
+    expect(getMaterialCostBreakdownOf("/items/test_item", {}, undefined, prices)?.total).toBe(1)
+    state.prosperity = 0
+    expect(getMaterialCostOf("/items/test_item")).toBe(282)
   })
 
   it("recalculates when the preset Artisan buff changes", () => {

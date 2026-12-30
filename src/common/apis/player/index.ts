@@ -225,7 +225,7 @@ export function getTeaListOf(action: Action) {
   return teaList.filter(item => item.consumableDetail?.usableInActionTypeMap[`/action_types/${action}`]).sort((a, b) => a.itemLevel - b.itemLevel).sort((a, b) => Number(a.hrid.includes(action)) - Number(b.hrid.includes(action)))
 }
 
-export function getTeaIngredientList(cal: Calculator) {
+export function getTeaIngredientList(cal: Pick<Calculator, "action" | "consumePH">) {
   return (getActionConfigOf(cal.action).tea || []).map(hrid => ({
     hrid,
     count: 3600 / 300 / cal.consumePH * (1 + getDrinkConcentration()),
