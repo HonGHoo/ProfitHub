@@ -27,7 +27,13 @@ const sumText = (values: number[]) => values.length ? values.map(numberText).joi
         </template>
         × {{ numberText(item.unitPrice) }} = {{ numberText(item.subtotal) }}
       </div>
-      <div>{{ t('制作总成本') }}：{{ sumText(row.craftBreakdown.items.map(item => item.subtotal)) }} = {{ numberText(row.craftBreakdown.total) }}</div>
+      <div>
+        {{ t('制作总成本') }}：{{ sumText(row.craftBreakdown.items.map(item => item.subtotal)) }}
+        <template v-if="row.craftBreakdown.prosperityCoin">
+          − {{ numberText(row.craftBreakdown.prosperityCoin) }} ({{ t('Prosperity') }})
+        </template>
+        = {{ numberText(row.craftBreakdown.total) }}
+      </div>
     </template>
     <template v-if="row.actionBreakdown && row.stonesPerAction > 0">
       <div class="formula-heading">

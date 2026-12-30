@@ -10,8 +10,8 @@ import { TransmuteCalculator } from "@/calculator/alchemy"
 import { computeStoneLeaderboard, type StoneLeaderboardResult, type StoneSourceRow } from "@/calculator/alchemyChain"
 import { stoneEquipmentStandardPrice } from "@/calculator/stonePricing"
 import { getActionDetailOf, getGameDataApi, getItemDetailOf, getPriceOf } from "@/common/apis/game"
-import { isMaterialPriceSelectionAvailable, type MaterialPriceSelection } from "@/common/apis/game/craft"
-import { getBuffOf } from "@/common/apis/player"
+import { getProsperityCoinOf, isMaterialPriceSelectionAvailable, type MaterialPriceSelection } from "@/common/apis/game/craft"
+import { getBeltStateOf, getBuffOf, getTalismanStatOf } from "@/common/apis/player"
 import { usePriceStatus } from "@/common/composables/usePriceStatus"
 import { NO_TAX_FACTOR, SELL_TAX_FACTOR } from "@/common/constants/market"
 import { formatPriceInput, parsePriceInput } from "@/common/utils/priceInput"
@@ -65,6 +65,20 @@ function handlePriceStatusChange() {
 
 const gameStore = useGameStore()
 const playerStore = usePlayerStore()
+const actionConfig = ref<InstanceType<typeof ActionConfig>>()
+const belt = computed(() => {
+  if (!gameStore.gameData) return null
+  const equipped = playerStore.config.specialEquimentMap.get("belt")
+  const state = getBeltStateOf(playerStore.config)
+  if (!equipped?.hrid || !state) return null
+  return {
+    ...state,
+    hrid: equipped.hrid,
+    level: equipped.enhanceLevel ?? 0,
+    prosperity: getTalismanStatOf("Prosperity"),
+    conservation: getTalismanStatOf("Conservation")
+  }
+})
 const stoneResult = ref<StoneLeaderboardResult | null>(null)
 const jewelryDialogVisible = ref(false)
 const stonePriceInput = ref("")
@@ -229,7 +243,8 @@ const fragmentCraft = computed(() => {
     if (price < 0) return null
     totalCost += input.count * (1 - artisanBuff) * price
   }
-  return { outputCount, totalCost, costPerFragment: totalCost / outputCount, artisanBuff }
+  const prosperityCoin = Math.min(totalCost, getProsperityCoinOf(recipe))
+  return { outputCount, prosperityCoin, costPerFragment: (totalCost - prosperityCoin) / outputCount, artisanBuff }
 })
 
 interface FragmentProductPrice {
@@ -468,7 +483,8 @@ function compute() {
 watch([catalystRank, includeTax, includeRare, craftMode], compute, { immediate: true })
 watch(() => gameStore.marketData?.timestamp, () => compute())
 watch(() => [gameStore.buyStatus, gameStore.sellStatus], () => compute())
-watch(() => playerStore.config, () => compute(), { deep: true })
+watch(() => playerStore.configVersion, compute, { flush: "post" })
+watch(() => gameStore.gameData, compute, { flush: "post" })
 watch(materialPriceStatusOverrides, () => compute(), { deep: true })
 watch(materialPriceOverrides, () => compute(), { deep: true })
 watch(sourcePriceOverrides, () => compute(), { deep: true })
@@ -479,7 +495,7 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
     <div class="game-info">
       <GameInfo />
       <div>
-        <ActionConfig :actions="['alchemy', 'crafting', 'enhancing']" :equipments="['off_hand', 'hands', 'neck', 'earrings', 'ring', 'pouch']" />
+        <ActionConfig ref="actionConfig" :actions="['alchemy', 'crafting', 'enhancing', 'cheesesmithing', 'tailoring']" :equipments="['off_hand', 'hands', 'neck', 'earrings', 'ring', 'pouch', 'belt']" />
       </div>
     </div>
 
@@ -495,6 +511,20 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
           </el-button>
         </div>
       </template>
+      <div class="flex flex-wrap items-center gap-3 mb-3">
+        <el-button size="small" type="primary" plain @click="actionConfig?.openTalismans()">
+          {{ t('腰带与符石') }}
+        </el-button>
+        <template v-if="belt">
+          <ItemIcon :hrid="belt.hrid" :width="20" :height="20" />
+          <span>{{ itemName(belt.hrid) }} +{{ belt.level }}</span>
+          <span>{{ t('{0} 个槽', [belt.slots]) }}</span>
+          <span>{{ t('符石威力 +{0}', [Format.percent(belt.power)]) }}</span>
+          <el-tag v-if="belt.prosperity" type="success">{{ t('Prosperity') }} {{ Format.percent(belt.prosperity, 3) }}</el-tag>
+          <el-tag v-if="belt.conservation" type="success">{{ t('Conservation') }} {{ Format.percent(belt.conservation, 3) }}</el-tag>
+        </template>
+        <span v-else>{{ t('未装备腰带') }}</span>
+      </div>
       <div class="flex flex-wrap items-center gap-4">
         <PriceStatusSelect @change="handlePriceStatusChange" />
         <el-button size="small" :disabled="!hasMaterialPriceOverrides" @click="resetMaterialPriceStatuses">
@@ -530,6 +560,7 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
           <span>{{ t('制作贤者碎片每片成本') }}</span>
           <strong>{{ Format.money(fragmentCraft.costPerFragment) }}</strong>
           <small>{{ t('每次制作 {0} 片，工匠节省 {1}', [fragmentCraft.outputCount, Format.percent(fragmentCraft.artisanBuff)]) }}</small>
+          <small v-if="fragmentCraft.prosperityCoin">{{ t('Prosperity') }} −{{ Format.money(fragmentCraft.prosperityCoin) }}</small>
         </div>
         <template v-if="fragmentPricing">
           <div class="fragment-conversion-line">
@@ -740,6 +771,7 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
                 <div class="cost-popover-footer" :class="{ 'has-formula': formulaVisibleHrids.has(row.hrid) }">
                   <div class="cost-summary">
                     <div v-if="row.craftBreakdown" class="font-bold">
+                      <span v-if="row.craftBreakdown.prosperityCoin">{{ t('Prosperity') }} −{{ Format.money(row.craftBreakdown.prosperityCoin) }} · </span>
                       {{ t('合计') }} {{ row.craftBreakdown.total < 0 ? '—' : Format.money(row.craftBreakdown.total) }}
                     </div>
                     <el-button size="small" :aria-expanded="formulaVisibleHrids.has(row.hrid)" @click="toggleCostFormula(row.hrid)">

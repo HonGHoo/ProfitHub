@@ -92,6 +92,15 @@ it("crafts every lower jewelry component before valuing philosopher jewelry enha
   expect(strongRow!.actions).toBeLessThan(weakRow!.actions)
   expect(strongRow!.craftedCost).toBeCloseTo(weakRow!.craftedCost)
 
+  strongConfig.specialEquimentMap.set("belt", { type: "belt", hrid: "/items/talisman_belt", enhanceLevel: 0 })
+  strongConfig.talismans = [{ type: "skilling", modifiers: [{ hrid: "/talisman_modifiers/prosperity", grade: 3 }] }]
+  const discounted = runWithPlayerContext(strongConfig, calculateExpectedJewelryMaterialPrices)!
+  const fragmentCredit = data.itemDetailMap["/items/crushed_philosophers_stone"].sellPrice * 0.06 * 1.1
+  expect(discounted.crushedStone).toBeCloseTo(prices!.crushedStone - fragmentCredit, 5)
+  const discountedRow = runWithPlayerContext(strongConfig, () => calculatePhilosopherJewelryWages(PHILOSOPHER_JEWELRY[0], prices!).find(row => row.enhanceLevel === 10))!
+  expect(discountedRow.craftedCost).toBeLessThan(strongRow!.craftedCost)
+  expect(discountedRow.lowJewelry[0].unitCost).toBeLessThan(strongRow!.lowJewelry[0].unitCost)
+
   const noStoneBid = structuredClone(market)
   noStoneBid.marketData[PHILOSOPHER_STONE][0].b = -1
   game.marketData = await updateMarketData(null, noStoneBid, data)

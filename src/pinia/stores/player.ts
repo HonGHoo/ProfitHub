@@ -159,7 +159,7 @@ export function defaultActionConfig(name: string, color: string) {
     achievementBuffMap,
     shrineBuffMap,
     seals: [],
-    talismans: [],
+    talismans: [] as PlayerTalismanItem[],
     name,
     color
   }

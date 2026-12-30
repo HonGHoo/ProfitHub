@@ -1,7 +1,8 @@
 import type { CalculatorConfig, Ingredient, Product } from "."
 import type { Action, ActionDetail } from "~/game"
-import { getActionDetailOf, getItemDetailOf, getPriceOf } from "@/common/apis/game"
-import { getBuffOf, getTalismanStatOf, getTeaIngredientList } from "@/common/apis/player"
+import { getActionDetailOf, getPriceOf } from "@/common/apis/game"
+import { getProsperityCoinOf } from "@/common/apis/game/craft"
+import { getBuffOf, getTeaIngredientList } from "@/common/apis/player"
 import { isRefined } from "@/common/utils/game"
 import { COIN_HRID } from "@/pinia/stores/game"
 import Calculator from "."
@@ -141,11 +142,7 @@ export class ManufactureCalculator extends Calculator {
    * 按期望折算成每次行动的金币（含双倍茶多出来的那份）
    */
   get prosperityCoin(): number {
-    const prosperity = getTalismanStatOf("Prosperity")
-    if (!(prosperity > 0) || !PROSPERITY_ACTIONS.has(this.action)) return 0
-    const gourmetBuff = getBuffOf(this.action, "Gourmet")
-    return prosperity * this.actionItem.outputItems.reduce((sum, output) => {
-      return sum + getItemDetailOf(output.itemHrid).sellPrice * output.count * (1 + gourmetBuff)
-    }, 0)
+    if (!PROSPERITY_ACTIONS.has(this.action)) return 0
+    return getProsperityCoinOf(this.actionItem, 1 + getBuffOf(this.action, "Gourmet"))
   }
 }

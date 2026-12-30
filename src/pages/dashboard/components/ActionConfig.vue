@@ -175,6 +175,18 @@ function onDialog(config: ActionConfig, index: number) {
   currentIndex.value = index
 }
 
+const talismanHeading = ref<HTMLElement>()
+let focusTalismans = false
+function openTalismans() {
+  focusTalismans = true
+  onDialog(playerStore.config, playerStore.presetIndex)
+}
+function onDialogOpened() {
+  if (focusTalismans) talismanHeading.value?.scrollIntoView({ block: "start" })
+  focusTalismans = false
+}
+defineExpose({ openTalismans })
+
 function onSelect(config: ActionConfig, index: number) {
   // 点击非当前预设：直接切换
   if (index === playerStore.presetIndex) {
@@ -1401,7 +1413,7 @@ function getAchievementEffect(type: AchievementTier) {
       </div>
     </template>
   </div>
-  <el-dialog v-model="visible" :show-close="false" width="80%" @close="onDialogClose">
+  <el-dialog v-model="visible" :show-close="false" width="80%" @opened="onDialogOpened" @close="onDialogClose">
     <div class="mt-[-30px]">
       <el-card class="mt-5">
         <template #header>
@@ -1589,7 +1601,7 @@ function getAchievementEffect(type: AchievementTier) {
 
       <el-card class="mt-5 talisman-card">
         <template #header>
-          <div class="flex items-center justify-between flex-wrap gap-2">
+          <div ref="talismanHeading" class="flex items-center justify-between flex-wrap gap-2">
             <span style="line-height: 32px;">
               {{ t('腰带与符石') }}
             </span>

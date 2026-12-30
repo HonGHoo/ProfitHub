@@ -1,5 +1,6 @@
-import { getActionDetailOf, getPriceOf } from "@/common/apis/game"
-import { getBuffOf } from "@/common/apis/player"
+import type { ActionDetail } from "~/game"
+import { getActionDetailOf, getItemDetailOf, getPriceOf } from "@/common/apis/game"
+import { getBuffOf, getTalismanStatOf } from "@/common/apis/player"
 import { SHOP_FIXED_PRICES } from "@/common/config"
 import { PriceStatus, useGameStoreOutside } from "@/pinia/stores/game"
 
@@ -35,8 +36,17 @@ export interface FinalStepMaterialCostItem {
 export interface FinalStepMaterialCostBreakdown {
   action: ManufactureAction
   artisanBuff: number
+  prosperityCoin: number
   items: FinalStepMaterialCostItem[]
   total: number
+}
+
+/** 每次成功制作的招财返还。直接获得金币，不扣交易税。 */
+export function getProsperityCoinOf(recipe: ActionDetail, outputMultiplier = 1) {
+  const chance = getTalismanStatOf("Prosperity")
+  if (!chance) return 0
+  return chance * outputMultiplier * recipe.outputItems.reduce((sum, item) =>
+    sum + item.count * getItemDetailOf(item.itemHrid).sellPrice, 0)
 }
 
 const craftCostCache = new Map<string, number>()
@@ -137,8 +147,11 @@ function finalStepMaterialCost(hrid: string, priceStatusOverrides: Record<string
     for (const input of ad.inputItems) {
       addItem(input.itemHrid, input.count, input.count * (1 - artisanBuff), true)
     }
-    const total = ok ? items.reduce((sum, item) => sum + item.subtotal, 0) : -1
-    if (!best || (total >= 0 && (best.total < 0 || total < best.total))) best = { action, artisanBuff, items, total }
+    const gross = items.reduce((sum, item) => sum + item.subtotal, 0)
+    // 负数保留给缺价标记，手动低价时抵扣上限为本次成本。
+    const prosperityCoin = ok ? Math.min(gross, getProsperityCoinOf(ad)) : 0
+    const total = ok ? gross - prosperityCoin : -1
+    if (!best || (total >= 0 && (best.total < 0 || total < best.total))) best = { action, artisanBuff, prosperityCoin, items, total }
   }
   return best
 }
@@ -152,7 +165,7 @@ export function getMaterialCostBreakdownOf(hrid: string, priceStatusOverrides: R
   const artisanKey = MANUFACTURE_ACTIONS.map(action => getBuffOf(action, "Artisan")).join("|")
   const overrideKey = Object.entries(priceStatusOverrides).sort(([a], [b]) => a.localeCompare(b)).map(([itemHrid, status]) => `${itemHrid}:${status}`).join(",")
   const customKey = Object.entries(customPrices).sort(([a], [b]) => a.localeCompare(b)).map(([itemHrid, price]) => `${itemHrid}:${price}`).join(",")
-  const cacheKey = `${ts}|${gameStore.buyStatus}|${gameStore.sellStatus}|${effectivePriceStatus}|${artisanKey}|${hrid}|${overrideKey}|${customKey}`
+  const cacheKey = `${ts}|${gameStore.buyStatus}|${gameStore.sellStatus}|${effectivePriceStatus}|${artisanKey}|${getTalismanStatOf("Prosperity")}|${hrid}|${overrideKey}|${customKey}`
   const cached = materialCostCache.get(cacheKey)
   if (cached !== undefined) return cached
   const value = finalStepMaterialCost(hrid, priceStatusOverrides, effectivePriceStatus, customPrices)

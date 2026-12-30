@@ -4,15 +4,18 @@ import { getMaterialCostBreakdownOf, getMaterialCostOf, isMaterialPriceSelection
 
 const state = vi.hoisted(() => ({
   artisan: 0.1,
+  prosperity: 0,
   buyStatus: "ASK",
   sellStatus: "BID",
   timestamp: 1
 }))
 
 vi.mock("@/common/apis/game", () => ({
+  getItemDetailOf: () => ({ sellPrice: 100 }),
   getActionDetailOf: (hrid: string) => hrid === "/actions/crafting/test_item"
     ? {
         upgradeItemHrid: "/items/base_item",
+        outputItems: [{ itemHrid: "/items/test_item", count: 1 }],
         inputItems: [{ itemHrid: "/items/material", count: 10 }]
       }
     : hrid === "/actions/crafting/material"
@@ -24,6 +27,7 @@ vi.mock("@/common/apis/game", () => ({
 }))
 
 vi.mock("@/common/apis/player", () => ({
+  getTalismanStatOf: () => state.prosperity,
   getBuffOf: (_action: string, type: string) => type === "Artisan" ? state.artisan : 0
 }))
 
@@ -43,6 +47,7 @@ vi.mock("@/pinia/stores/game", () => ({
 describe("single-step manufacture cost", () => {
   beforeEach(() => {
     state.artisan = 0.1
+    state.prosperity = 0
     state.timestamp++
   })
 
@@ -51,6 +56,7 @@ describe("single-step manufacture cost", () => {
     expect(getMaterialCostBreakdownOf("/items/test_item")).toEqual({
       action: "crafting",
       artisanBuff: 0.1,
+      prosperityCoin: 0,
       items: [
         {
           hrid: "/items/base_item",
@@ -79,6 +85,18 @@ describe("single-step manufacture cost", () => {
       ],
       total: 280
     })
+  })
+
+  it("updates the net price when only the belt changes and caps the credit at cost", () => {
+    expect(getMaterialCostOf("/items/test_item")).toBe(280)
+    state.prosperity = 0.066
+    const breakdown = getMaterialCostBreakdownOf("/items/test_item")!
+    expect(breakdown.total).toBeCloseTo(273.4)
+    expect(breakdown.prosperityCoin).toBeCloseTo(6.6)
+    const prices = { "/items/base_item": 1, "/items/material": 0 }
+    expect(getMaterialCostBreakdownOf("/items/test_item", {}, undefined, prices)?.total).toBe(0)
+    state.prosperity = 0
+    expect(getMaterialCostOf("/items/test_item")).toBe(280)
   })
 
   it("recalculates when the preset Artisan buff changes", () => {

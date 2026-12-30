@@ -57,6 +57,32 @@ it("reconciles every displayed input and after-tax byproduct with both leaderboa
   }
 })
 
+it("贤者路径按腰带威力抵扣自制装备费用和催化剂用量，市场买入不扣招财", async () => {
+  const { defaultActionConfig } = await import("@/pinia/stores/player")
+  const { runWithPlayerContext } = await import("@/common/apis/player")
+  const config = defaultActionConfig("符石", "#409eff")
+  const options = { catalystRank: 1, sellTaxFactor: 0.96, includeRare: true, craftMode: true }
+  const before = runWithPlayerContext(config, () => compute(options).rows)
+  config.specialEquimentMap.set("belt", { type: "belt", hrid: "/items/talisman_belt", enhanceLevel: 0 })
+  config.talismans = [{ type: "skilling", modifiers: [
+    { hrid: "/talisman_modifiers/prosperity", grade: 3 },
+    { hrid: "/talisman_modifiers/conservation", grade: 2 }
+  ] }]
+  const row = runWithPlayerContext(config, () => compute(options).rows)
+    .find(r => r.useCraft && (r.marketAsk ?? 0) > 0 && r.stonesPerAction > 0 && r.craftBreakdown?.prosperityCoin)!
+  expect(row).toBeDefined()
+  const original = before.find(r => r.hrid === row.hrid)!
+  expect(row.buyPrice).toBeCloseTo(original.buyPrice - row.craftBreakdown!.prosperityCoin, 5)
+  const catalyst = (r: StoneSourceRow) => r.actionBreakdown!.inputs.find(i => i.hrid.includes("catalyst"))!.count
+  expect(catalyst(row)).toBeCloseTo(catalyst(original) * (1 - 0.03 * 1.1), 8)
+  verifyBreakdown(row)
+  const market = runWithPlayerContext(config, () => compute({ ...options, craftMode: false }).rows.find(r => r.hrid === row.hrid))!
+  expect(market.buyPrice).toBe(original.marketAsk)
+  const wrapper = mount(Formula, { props: { row }, global: { plugins: [i18n] } })
+  expect(wrapper.text()).toContain("招财")
+  wrapper.unmount()
+})
+
 it("renders full costs and updates the per-stone equation after a custom equipment price", async () => {
   const options = { catalystRank: 1, sellTaxFactor: 0.96, includeRare: true, craftMode: true }
   const row = compute(options).rows.find(row => row.stonesPerAction > 0 && row.craftBreakdown && row.useCraft)!

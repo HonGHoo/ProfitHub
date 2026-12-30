@@ -52,6 +52,10 @@ export interface PhilosopherJewelryWageRow {
   lowJewelry: CraftedLowJewelry[]
 }
 
+function netCraftCost(calc: ManufactureCalculator): number {
+  return Math.max(0, calc.cost - calc.prosperityCoin * calc.successRate)
+}
+
 function expectedOutputPerAction(calc: ManufactureCalculator, hrid: string): number {
   return calc.productList
     .filter(item => item.hrid === hrid)
@@ -89,7 +93,7 @@ export function calculatePhilosopherJewelryWages(
     if (!low.available || !low.valid) return []
     const output = expectedOutputPerAction(low, lowHrid)
     if (output <= 0) return []
-    materialOverrides[lowHrid] = low.cost / output
+    materialOverrides[lowHrid] = netCraftCost(low) / output
     lowUnitHours.set(lowHrid, 1 / (low.actionsPH * output))
   }
 
@@ -118,7 +122,7 @@ export function calculatePhilosopherJewelryWages(
   // 每一件贤者首饰都需要制作全部低级首饰；总制作时间含两层制作。
   const craftHours = 1 / (craft.actionsPH * output)
     + lowJewelry.reduce((sum, item) => sum + item.hours, 0)
-  const craftedCost = craft.cost / output
+  const craftedCost = netCraftCost(craft) / output
   const enhanceOverrides = { ...materialOverrides, [hrid]: craftedCost }
   const rows: PhilosopherJewelryWageRow[] = []
 
@@ -204,7 +208,7 @@ export function calculateExpectedJewelryMaterialPrices(): ExpectedJewelryMateria
 
   return {
     stoneAsk,
-    crushedStone: craft.cost / crushedYield,
+    crushedStone: netCraftCost(craft) / crushedYield,
     starFragment: starBid * allocationFactor,
     sunstone: sunstoneBid * allocationFactor,
     protectionMirror: mirrorBid * allocationFactor,
