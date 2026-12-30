@@ -10,7 +10,7 @@ import { getGameDataApi, getItemDetailOf, getMarketDataApi, getPriceOf } from ".
 import { getDefaultActionConfigOf, getEquipmentListOf, getPlayerLevelOf, getSpecialEquipmentListOf, runWithPlayerContext } from "../player"
 
 type ActionSlot = "tool" | "body" | "legs" | "back" | "charm"
-type SpecialSlot = "off_hand" | "head" | "hands" | "feet" | "neck" | "earrings" | "ring" | "pouch"
+type SpecialSlot = "off_hand" | "head" | "hands" | "feet" | "neck" | "earrings" | "ring" | "pouch" | "belt"
 export type UpgradeSlot = ActionSlot | SpecialSlot
 /** naked=只算0级；sameLevel=与现装同级；all=市场上所有有卖单的强化等级 */
 export type EvalMode = "naked" | "sameLevel" | "all"
@@ -113,7 +113,7 @@ const ACTION_DEFS: ActionDef[] = [
   { action: "alchemy", labelKey: "炼金", kinds: ["transmute", "decompose", "coinify"] }
 ]
 
-const SLOTS: UpgradeSlot[] = ["tool", "body", "legs", "back", "charm", "off_hand", "head", "hands", "feet", "neck", "earrings", "ring", "pouch"]
+const SLOTS: UpgradeSlot[] = ["tool", "body", "legs", "back", "charm", "off_hand", "head", "hands", "feet", "neck", "earrings", "ring", "pouch", "belt"]
 export { SLOTS as UPGRADE_SLOTS }
 
 const ACTION_SLOTS: UpgradeSlot[] = ["tool", "body", "legs", "back", "charm"]
@@ -135,7 +135,8 @@ export const SLOT_LABEL_KEYS: Record<UpgradeSlot, string> = {
   neck: "项链",
   earrings: "耳环",
   ring: "戒指",
-  pouch: "袋子"
+  pouch: "袋子",
+  belt: "腰带"
 }
 
 function projectOf(action: Action): string {

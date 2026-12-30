@@ -2,7 +2,7 @@ import type { CalculatorConfig, Ingredient, IngredientWithPrice, Product } from 
 import * as Format from "@@/utils/format"
 import * as math from "mathjs"
 import { getEnhancelateCache, getEnhancementExp, getEnhanceTimeCost, getEnhancingEssenceDropTable, getEnhancingRareDropTable, getGameDataApi, getItemDetailOf, getPriceOf, setEnhancelateCache } from "@/common/apis/game"
-import { getBuffOf, getEnhanceSuccessRatio, getTeaIngredientList } from "@/common/apis/player"
+import { getBuffOf, getEnhanceSuccessRatio, getExpMultiplierOf, getTalismanStatOf, getTeaIngredientList } from "@/common/apis/player"
 import { SELL_TAX_FACTOR } from "@/common/constants/market"
 import { getTrans } from "@/locales"
 import Calculator from "."
@@ -74,6 +74,8 @@ export function calculatePhilosopherEnhanceFlow(config: PhilosopherEnhanceFlowCo
   const item = getItemDetailOf(hrid)
   const blessedNormal = getBuffOf("enhancing", "Blessed")
   const blessedPhilosopher = config.useBlessedInPhilosopher === false ? 0 : blessedNormal
+  // 节用（符石特殊词条）有几率让垫子不消耗；贤者之镜不受影响
+  const protectionKeep = 1 - getTalismanStatOf("Conservation")
   const successRateTable = getGameDataApi().enhancementLevelSuccessRateTable
   const actionCount = targetLevel
   const matrix = math.matrix(math.zeros(targetLevel, actionCount))
@@ -158,8 +160,9 @@ export function calculatePhilosopherEnhanceFlow(config: PhilosopherEnhanceFlowCo
 
     const successRate = Math.min(1, successRateTable[j] * (1 + getEnhanceSuccessRatio(item)))
     const failRate = 1 - successRate
+    const stepProtection = j >= protectLevel ? actions * failRate * protectionKeep : 0
     if (j >= protectLevel) {
-      protectionCount += actions * failRate
+      protectionCount += stepProtection
     } else {
       baseInflows += actions * failRate
     }
@@ -168,7 +171,7 @@ export function calculatePhilosopherEnhanceFlow(config: PhilosopherEnhanceFlowCo
       mode: "normal",
       actions,
       secondaryInputCount: 0,
-      protectionCount: j >= protectLevel ? actions * failRate : 0
+      protectionCount: stepProtection
     })
   }
 
@@ -264,7 +267,7 @@ export class EnhanceCalculator extends Calculator {
         // 垫子
         {
           hrid: this.protectionItem.hrid,
-          count: protects / actions,
+          count: protects * (1 - getTalismanStatOf("Conservation")) / actions,
           marketPrice: this.protectionItem.marketPrice
         }
       ].concat(
@@ -351,7 +354,7 @@ export class EnhanceCalculator extends Calculator {
 
   get exp(): number {
     const { exp, actions } = this.enhancelate()
-    const totalExp = exp * (1 + getBuffOf(this.action, "Experience"))
+    const totalExp = exp * getExpMultiplierOf(this.action)
     return totalExp / actions
   }
 
