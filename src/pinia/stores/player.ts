@@ -277,7 +277,7 @@ export function normalizeTalismans(value: unknown): PlayerTalismanItem[] {
 
 // 向前兼容
 function loadLegacyConfig() {
-  const config = {
+  const config: ActionConfig = {
     actionConfigMap: new Map<Action, ActionConfigItem>(),
     specialEquimentMap: new Map<Equipment, PlayerEquipmentItem>(),
     communityBuffMap: new Map<CommunityBuff, CommunityBuffItem>(),
@@ -296,6 +296,8 @@ function loadLegacyConfig() {
     config.achievementBuffMap = new Map<AchievementTier, AchievementBuffItem>(Object.entries(data.achievementBuffMap || {}) as [AchievementTier, AchievementBuffItem][])
     config.shrineBuffMap = new Map<ShrineType, ShrineBuffItem>(Object.entries(data.shrineBuffMap || {}) as [ShrineType, ShrineBuffItem][])
     config.talismans = normalizeTalismans(data.talismans)
+    config.combatHouseLevel = data.combatHouseLevel ?? 0
+    config.liveCommunityBuff = Boolean(data.liveCommunityBuff)
     config.seals = normalizeSeals(data.seals || data.seal || extractLegacySealsFromActionConfigMap(config.actionConfigMap))
   } catch {
   }
@@ -316,6 +318,8 @@ function loadPresets(): ActionConfig[] {
       const actionConfig: ActionConfig = {
         name: item.name,
         color: item.color,
+        combatHouseLevel: item.combatHouseLevel ?? 0,
+        liveCommunityBuff: Boolean(item.liveCommunityBuff),
         seals: normalizeSeals(item.seals || item.seal),
         actionConfigMap: new Map<Action, ActionConfigItem>(Object.entries(item.actionConfigMap || {}) as [Action, ActionConfigItem][]),
         specialEquimentMap: new Map<Equipment, PlayerEquipmentItem>(Object.entries(item.specialEquimentMap || {}) as [Equipment, PlayerEquipmentItem][]),

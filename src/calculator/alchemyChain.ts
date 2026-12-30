@@ -315,6 +315,9 @@ function transmuteStepEV(hrid: string, opts: ChainOptions, entryCache: Map<strin
 export const STONE_HRID = "/items/philosophers_stone"
 
 export interface StoneActionCostBreakdown {
+  actionsPH: number
+  speed: number
+  efficiency: number
   successRate: number
   sellTaxFactor: number
   inputs: { hrid: string, count: number, unitPrice: number, subtotal: number }[]
@@ -445,6 +448,9 @@ export function computeStoneLeaderboard(opts: { catalystRank: number, sellTaxFac
       const source = calc.ingredientListWithPrice.find(item => item.hrid === cand.hrid)!
       const sourceCount = source.count
       const actionBreakdown: StoneActionCostBreakdown = {
+        actionsPH: calc.actionsPH,
+        speed: calc.speed,
+        efficiency: calc.efficiency,
         successRate: succ,
         sellTaxFactor: opts.sellTaxFactor,
         inputs: calc.ingredientListWithPrice.map(item => ({ hrid: item.hrid, count: item.count, unitPrice: item.price, subtotal: item.count * item.price })),

@@ -561,6 +561,7 @@ function onImport() {
         color: obj.color,
         seals: normalizeSeals(obj.seals || obj.seal),
         liveCommunityBuff: Boolean(obj.liveCommunityBuff),
+        combatHouseLevel: obj.combatHouseLevel ?? 0,
         actionConfigMap: new Map<Action, ActionConfigItem>(Object.entries(obj.actionConfigMap) as [Action, ActionConfigItem][]),
         specialEquimentMap: new Map<Equipment, PlayerEquipmentItem>(Object.entries(obj.specialEquimentMap) as [Equipment, PlayerEquipmentItem][]),
         communityBuffMap: new Map<CommunityBuff, CommunityBuffItem>(Object.entries(obj.communityBuffMap) as [CommunityBuff, CommunityBuffItem][]),
@@ -586,6 +587,7 @@ function onExport() {
     color: config.color,
     seals: config.seals,
     liveCommunityBuff: config.liveCommunityBuff,
+    combatHouseLevel: config.combatHouseLevel,
     actionConfigMap: Object.fromEntries(config.actionConfigMap.entries()),
     specialEquimentMap: Object.fromEntries(config.specialEquimentMap.entries()),
     communityBuffMap: Object.fromEntries(config.communityBuffMap.entries()),
@@ -635,7 +637,8 @@ const COMMUNITY_BUFF_HRID_TO_TYPE: Record<string, CommunityBuff> = {
   "/community_buff_types/moo_card": "moo_card",
   "/community_buff_types/experience": "experience",
   "/community_buff_types/gathering_quantity": "gathering_quantity",
-  "/community_buff_types/production_efficiency": "production_efficiency"
+  "/community_buff_types/production_efficiency": "production_efficiency",
+  "/community_buff_types/enhancing_speed": "enhancing_speed"
 }
 
 // 检查装备是否对某个技能生效
@@ -1716,7 +1719,7 @@ function getAchievementEffect(type: AchievementTier) {
           </div>
         </template>
         <div class="buff-tofu-grid">
-          <div class="buff-tofu" v-for="row in communityBuffList.filter(item => communityBuffs ? communityBuffs.includes(item.type) : true)" :key="`community-${row.type}`">
+          <div class="buff-tofu" v-for="row in communityBuffList.filter(item => item.hrid && getCommunityBuffDetailOf(item.hrid) && (!communityBuffs || communityBuffs.includes(item.type)))" :key="`community-${row.type}`">
             <div class="buff-tofu-head">
               <ItemIcon v-if="getCommunityBuffDetailOf(row.hrid!)" :hrid="getCommunityBuffDetailOf(row.hrid!)!.buff.typeHrid" :width="22" :height="22" />
               <span>{{ t('等级') }}</span>

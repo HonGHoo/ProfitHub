@@ -11,7 +11,7 @@ import { computeStoneLeaderboard, type StoneLeaderboardResult, type StoneSourceR
 import { stoneEquipmentStandardPrice } from "@/calculator/stonePricing"
 import { getActionDetailOf, getGameDataApi, getItemDetailOf, getPriceOf } from "@/common/apis/game"
 import { getProsperityCoinOf, isMaterialPriceSelectionAvailable, type MaterialPriceSelection } from "@/common/apis/game/craft"
-import { getBeltStateOf, getBuffOf, getTalismanStatOf } from "@/common/apis/player"
+import { getBeltStateOf, getBuffOf, getTalismanStatOf, runWithPlayerContext } from "@/common/apis/player"
 import { usePriceStatus } from "@/common/composables/usePriceStatus"
 import { NO_TAX_FACTOR, SELL_TAX_FACTOR } from "@/common/constants/market"
 import { formatPriceInput, parsePriceInput } from "@/common/utils/priceInput"
@@ -463,7 +463,7 @@ function compute() {
       }
     }
     if (cleanedOverrides !== materialPriceStatusOverrides.value) materialPriceStatusOverrides.value = cleanedOverrides
-    stoneResult.value = computeStoneLeaderboard({
+    stoneResult.value = runWithPlayerContext(playerStore.config, () => computeStoneLeaderboard({
       catalystRank: catalystRank.value,
       sellTaxFactor: includeTax.value ? SELL_TAX_FACTOR : NO_TAX_FACTOR,
       includeRare: includeRare.value,
@@ -471,8 +471,9 @@ function compute() {
       materialPriceStatusOverrides: cleanedOverrides,
       materialPriceOverrides: materialPriceOverrides.value,
       sourcePriceOverrides: sourcePriceOverrides.value
-    })
+    }))
   } catch (e) {
+    stoneResult.value = null
     console.error(e)
     ElMessage.error(t("计算失败，请打开控制台查看错误"))
   }
@@ -482,6 +483,7 @@ function compute() {
 watch([catalystRank, includeTax, includeRare, craftMode], compute, { immediate: true })
 watch(() => gameStore.marketData?.timestamp, () => compute())
 watch(() => [gameStore.buyStatus, gameStore.sellStatus], () => compute())
+watch(() => playerStore.config.liveCommunityBuff && gameStore.communityBuffsLive, compute, { flush: "post" })
 watch(() => playerStore.configVersion, compute, { flush: "post" })
 watch(() => gameStore.gameData, compute, { flush: "post" })
 watch(materialPriceStatusOverrides, () => compute(), { deep: true })
@@ -778,7 +780,7 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
                       {{ t(formulaVisibleHrids.has(row.hrid) ? '隐藏公式' : '显示公式') }}
                     </el-button>
                   </div>
-                  <StoneCostFormula v-if="formulaVisibleHrids.has(row.hrid)" :row="row" />
+                  <StoneCostFormula v-if="formulaVisibleHrids.has(row.hrid)" :row="row" :stone-proceeds="stoneBidAfterTax" />
                 </div>
               </div>
             </el-popover>

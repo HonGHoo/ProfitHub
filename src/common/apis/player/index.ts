@@ -18,8 +18,8 @@ export function setActionConfigApi(config: ActionConfig, index: number) {
 
 // #region 性能优化
 
-let playerConfig = structuredClone(toRaw(usePlayerStoreOutside().config))
-const defaultPlayerConfig = structuredClone(toRaw(usePlayerStoreOutside().config))
+let playerConfig = cloneRawConfig(usePlayerStoreOutside().config)
+const defaultPlayerConfig = cloneRawConfig(usePlayerStoreOutside().config)
 let equipmentList = [] as ItemDetail[]
 let allEquipmentList = [] as ItemDetail[]
 let teaList = [] as ItemDetail[]
@@ -79,7 +79,7 @@ watch (() => useGameStoreOutside().gameData, () => {
 watch(
   () => usePlayerStoreOutside().config,
   (value) => {
-    playerConfig = structuredClone(toRaw(value))
+    playerConfig = cloneRawConfig(value)
     initBuffMap()
   },
   // 这里不能用 deep: true，否则在页面中修改数据时，保存前就会触发
@@ -311,8 +311,10 @@ export function buildBuffMap(config: ActionConfig): BuffMap {
     const eq = config.specialEquimentMap.get(equipment) ?? defaultPlayerConfig.specialEquimentMap.get(equipment)!
     if (eq && eq.hrid) {
       const item = getItemDetailOf(eq.hrid!)
-      item.equipmentDetail?.noncombatStats && Object.entries(item.equipmentDetail.noncombatStats).forEach(([key, value]) => {
-        const bonus = item.equipmentDetail?.noncombatEnhancementBonuses[key as NoncombatStatsProp]
+      const stats = item?.equipmentDetail?.noncombatStats
+      if (!stats) continue
+      Object.entries(stats).forEach(([key, value]) => {
+        const bonus = item.equipmentDetail?.noncombatEnhancementBonuses?.[key as NoncombatStatsProp]
         const prop = gearExperiencePropOf(key)
         buffs[prop] = (buffs[prop] || 0) + value + ((bonus || 0) * (enhanceMultiplier[eq.enhanceLevel || 0]))
       })
@@ -334,6 +336,8 @@ export function buildBuffMap(config: ActionConfig): BuffMap {
     const level = liveLevel !== undefined ? liveLevel : cb.level
     if (!level) continue
     const detail = getCommunityBuffDetailOf(cb.hrid!)
+    // 旧预设可能仍有 moo_card。新版数据删除了该条目，不能因此中断后续茶、装备和符石加成。
+    if (!detail?.buff) continue
     const buff = detail.buff
     for (const actionType in detail.usableInActionTypeMap) {
       const action = getKeyOf(actionType) as Action
@@ -406,7 +410,7 @@ export function buildBuffMap(config: ActionConfig): BuffMap {
     const teaMultiplier = (1 + (buffs.drinkConcentration || 0)) * (action === "cooking" || action === "brewing" ? 1 + (buffs.invigoration || 0) : 1)
     for (const tea of actionConfig.tea || []) {
       const item = getItemDetailOf(tea)
-      item.consumableDetail?.buffs && item.consumableDetail.buffs.forEach((buff) => {
+      item?.consumableDetail?.buffs?.forEach((buff) => {
         if (buff.typeHrid === `/buff_types/${action}_level`) {
           buffs[`${action}Level`] = (buffs[`${action}Level`] || 0) + (buff.flatBoost * teaMultiplier)
         }
@@ -539,7 +543,7 @@ function getActionScopedEquipmentBuffEntries(
   enhanceLevel: number,
   enhanceMultiplier: number[]
 ) {
-  const noncombatStats = item.equipmentDetail?.noncombatStats
+  const noncombatStats = item?.equipmentDetail?.noncombatStats
   if (!noncombatStats) {
     return []
   }
@@ -615,9 +619,9 @@ function cloneRawConfig<T>(value: T): T {
 export function runWithPlayerContext<T>(config: ActionConfig, fn: () => T): T {
   const savedConfig = playerConfig
   const savedBuffs = buffs
-  playerConfig = cloneRawConfig(config)
-  buffs = buildBuffMap(playerConfig)
   try {
+    playerConfig = cloneRawConfig(config)
+    buffs = buildBuffMap(playerConfig)
     return fn()
   } finally {
     playerConfig = savedConfig

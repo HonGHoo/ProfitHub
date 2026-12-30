@@ -19,10 +19,10 @@ interface CalculationSnapshot {
 let calculationSnapshot: CalculationSnapshot | null = null
 let calculationSnapshotQueue: Promise<void> = Promise.resolve()
 let _actionDetailMapCache: Record<string, ActionDetail> = {}
-const _itemDetailMapCache: Record<string, ItemDetail> = {}
-const _communityBuffTypeDetailMapCache: Record<string, CommunityBuffDetail> = {}
-const _personalBuffTypeDetailMapCache: Record<string, PersonalBuffDetail> = {}
-const _achievementTierDetailMapCache: Record<string, AchievementTierDetail> = {}
+let _itemDetailMapCache: Record<string, ItemDetail> = {}
+let _communityBuffTypeDetailMapCache: Record<string, CommunityBuffDetail> = {}
+let _personalBuffTypeDetailMapCache: Record<string, PersonalBuffDetail> = {}
+let _achievementTierDetailMapCache: Record<string, AchievementTierDetail> = {}
 
 export interface ProcessingInfo {
   hrid: string
@@ -36,6 +36,10 @@ watch(() => useGameStoreOutside().gameData, () => {
   const data = structuredClone(toRaw(useGameStoreOutside().gameData))
   game.gameData = data ? deepFreeze(data) : data
   _actionDetailMapCache = {}
+  _itemDetailMapCache = {}
+  _communityBuffTypeDetailMapCache = {}
+  _personalBuffTypeDetailMapCache = {}
+  _achievementTierDetailMapCache = {}
   _priceCache = {}
   initProcessingProductMap()
 }, { immediate: true })
