@@ -8,7 +8,7 @@ import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import { TransmuteCalculator } from "@/calculator/alchemy"
 import { computeStoneLeaderboard, type StoneLeaderboardResult, type StoneSourceRow } from "@/calculator/alchemyChain"
-import { stoneEquipmentStandardPrice } from "@/calculator/stonePricing"
+import { rankStoneSources, stoneEquipmentStandardPrice } from "@/calculator/stonePricing"
 import { getActionDetailOf, getGameDataApi, getItemDetailOf, getPriceOf } from "@/common/apis/game"
 import { getProsperityCoinOf, isMaterialPriceSelectionAvailable, type MaterialPriceSelection } from "@/common/apis/game/craft"
 import { getBeltStateOf, getBuffOf, getTalismanStatOf, runWithPlayerContext } from "@/common/apis/player"
@@ -95,6 +95,7 @@ const stonePrice = computed(() => {
   return typeof custom === "number" && Number.isFinite(custom) && custom >= 0 ? custom : stoneResult.value?.stoneBid ?? -1
 })
 const stoneBidAfterTax = computed(() => stonePrice.value < 0 ? -1 : stonePrice.value * (includeTax.value ? SELL_TAX_FACTOR : NO_TAX_FACTOR))
+const rankedRows = computed(() => rankStoneSources(stoneResult.value?.rows ?? [], stoneBidAfterTax.value))
 
 const itemName = (hrid: string) => t(getItemDetailOf(hrid)?.name ?? hrid)
 
@@ -632,7 +633,7 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
           </div>
         </div>
       </template>
-      <el-table :data="stoneResult.rows" size="small" max-height="560">
+      <el-table :data="rankedRows" size="small" max-height="560">
         <el-table-column :label="t('来源物品')" min-width="170">
           <template #default="{ row }">
             <el-popover

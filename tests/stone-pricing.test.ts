@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest"
-import { stoneEquipmentStandardPrice } from "@/calculator/stonePricing"
+import { rankStoneSources, stoneEquipmentStandardPrice } from "@/calculator/stonePricing"
+import type { StoneSourceRow } from "@/calculator/alchemyChain"
+
+it("moves direct offers discounted by at least 20% behind regular rows and before unpriced rows", () => {
+  const base: StoneSourceRow = {
+    hrid: "equipment", method: "transmute", catalystRankUsed: 0, sourceCount: 1, stonesPerAction: 1,
+    buyPrice: 80, marketAsk: 80, costPerStone: 80, craftBreakdown: null, byproductIncome: 0
+  }
+  const craftDiscount = { ...base, craftCost: 100, costPerStone: 90 }
+  const regular = { ...base, marketAsk: 81, buyPrice: 81, costPerStone: 81 }
+  const custom = { ...base, customBuyPrice: true }
+  const crafted = { ...base, useCraft: true }
+  const missing = { ...base, stonesPerAction: 0 }
+  const rows = [base, custom, crafted, regular, craftDiscount, missing]
+  expect(rankStoneSources(rows, 100)).toEqual([custom, crafted, regular, base, craftDiscount, missing])
+  expect(rankStoneSources([craftDiscount, base], -1)).toEqual([base, craftDiscount])
+})
 
 describe("equipment standard price", () => {
   it("breaks even after expected stone proceeds, byproducts and extra costs", () => {
