@@ -438,10 +438,32 @@ function hasMissingMaterialPrice(row: StoneSourceRow) {
   return row.craftBreakdown?.items.some(item => item.missingMarketPrice && !item.customPrice) ?? false
 }
 
-const hasMaterialPriceOverrides = computed(() => Object.keys(materialPriceStatusOverrides.value).length > 0)
+const hasEquipmentPriceOverrides = computed(() => [sourcePriceOverrides, materialPriceOverrides, materialPriceStatusOverrides, sourcePriceInputs, materialPriceInputs]
+  .some(prices => Object.keys(prices.value).length > 0))
 
-function resetMaterialPriceStatuses() {
+function hasEquipmentPriceOverridesFor(hrid: string) {
+  return hasCustomMaterialPrice(hrid)
+    || Object.keys(materialPriceStatusOverrides.value[hrid] ?? {}).length > 0
+    || Object.hasOwn(sourcePriceInputs.value, hrid)
+    || Object.keys(materialPriceInputs.value).some(key => key.startsWith(materialInputKey(hrid, "")))
+}
+
+function resetEquipmentPrices(hrid: string) {
+  resetSourcePrice(hrid)
+  delete materialPriceOverrides.value[hrid]
+  delete materialPriceStatusOverrides.value[hrid]
+  const prefix = materialInputKey(hrid, "")
+  for (const key of Object.keys(materialPriceInputs.value)) {
+    if (key.startsWith(prefix)) delete materialPriceInputs.value[key]
+  }
+}
+
+function resetAllEquipmentPrices() {
+  sourcePriceOverrides.value = {}
+  materialPriceOverrides.value = {}
   materialPriceStatusOverrides.value = {}
+  sourcePriceInputs.value = {}
+  materialPriceInputs.value = {}
 }
 
 function materialCountText(row: StoneSourceRow, index: number) {
@@ -501,9 +523,7 @@ watch(() => [gameStore.buyStatus, gameStore.sellStatus], () => compute())
 watch(() => playerStore.config.liveCommunityBuff && gameStore.communityBuffsLive, compute, { flush: "post" })
 watch(() => playerStore.configVersion, compute, { flush: "post" })
 watch(() => gameStore.gameData, compute, { flush: "post" })
-watch(materialPriceStatusOverrides, () => compute(), { deep: true })
-watch(materialPriceOverrides, () => compute(), { deep: true })
-watch(sourcePriceOverrides, () => compute(), { deep: true })
+watch([materialPriceStatusOverrides, materialPriceOverrides, sourcePriceOverrides], compute, { deep: true })
 </script>
 
 <template>
@@ -547,8 +567,8 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
       </div>
       <div class="flex flex-wrap items-center gap-4">
         <PriceStatusSelect @change="handlePriceStatusChange" />
-        <el-button size="small" :disabled="!hasMaterialPriceOverrides" @click="resetMaterialPriceStatuses">
-          {{ t('重置物品选价') }}
+        <el-button size="small" :disabled="!hasEquipmentPriceOverrides" @click="resetAllEquipmentPrices">
+          {{ t('重置全部装备自定义') }}
         </el-button>
         <div class="flex items-center flex-wrap gap-2">
           <span>{{ t('催化剂') }}</span>
@@ -726,6 +746,9 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
                   />
                   <el-button v-if="row.customBuyPrice" link size="small" @click="resetSourcePrice(row.hrid)">
                     {{ t('重置') }}
+                  </el-button>
+                  <el-button link size="small" :disabled="!hasEquipmentPriceOverridesFor(row.hrid)" @click="resetEquipmentPrices(row.hrid)">
+                    {{ t('重置此装备自定义') }}
                   </el-button>
                 </div>
                 <template v-if="row.craftBreakdown">

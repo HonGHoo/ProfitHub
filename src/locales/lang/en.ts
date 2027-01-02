@@ -43,6 +43,8 @@ export default {
   "功能配置": "Function Config",
   "重置": "Reset",
   "重置物品选价": "Reset Item Prices",
+  "重置全部装备自定义": "Reset All Equipment Price Overrides",
+  "重置此装备自定义": "Reset This Equipment’s Price Overrides",
 
   "显示标签栏": "Show Tags View",
   "显示 Logo": "Show Logo",

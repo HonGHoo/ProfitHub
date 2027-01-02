@@ -2,7 +2,8 @@ import type { StoneSourceRow } from "@/calculator/alchemyChain"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { mount } from "@vue/test-utils"
-import { beforeAll, expect, it } from "vitest"
+import { beforeAll, expect, it, vi } from "vitest"
+import { defineComponent, h, inject, provide } from "vue"
 
 let compute: typeof import("@/calculator/alchemyChain").computeStoneLeaderboard
 let Formula: typeof import("@/pages/stone/StoneCostFormula.vue").default
@@ -113,3 +114,87 @@ it("renders full costs and updates the per-stone equation after a custom equipme
   expect(wrapper.find(".formula-result").exists()).toBe(false)
   wrapper.unmount()
 })
+
+it("resets one or all equipment price overrides through the page buttons", async () => {
+  const { default: StonePage } = await import("@/pages/stone/index.vue")
+  const options = { catalystRank: 1, sellTaxFactor: 0.96, includeRare: true, craftMode: true }
+  const defaultRows = compute(options).rows.filter(row => row.useCraft && row.craftBreakdown)
+  const [first, second] = defaultRows.slice(0, 2)
+  const firstMaterial = first.craftBreakdown!.items[0].hrid
+  const secondMaterial = second.craftBreakdown!.items[0].hrid
+  const overrides = {
+    "stone-source-price-overrides": { [first.hrid]: 123, [second.hrid]: 456 },
+    "stone-material-price-overrides": { [first.hrid]: { [firstMaterial]: 0 }, [second.hrid]: { [secondMaterial]: 700 } },
+    "stone-material-price-status-overrides": { [first.hrid]: { [firstMaterial]: "ASK" }, [second.hrid]: { [secondMaterial]: "BID" } }
+  }
+  const settings = {
+    "stone-catalyst-rank": 1,
+    "stone-craft-mode": true,
+    "stone-price-override": 250000,
+    "stone-fragment-product-price-overrides": { "/items/coin": 123 }
+  }
+  const stored = { ...settings, ...overrides }
+  for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, JSON.stringify(value))
+
+  const tableRows = Symbol("tableRows")
+  const equipmentRows = new Map<string, number>()
+  const wrapper = mount(StonePage, {
+    global: {
+      plugins: [i18n],
+      stubs: {
+        ActionConfig: true,
+        GameInfo: true,
+        PriceStatusSelect: true,
+        JewelryWageDialog: true,
+        ItemIcon: true,
+        ElCard: { template: "<section><slot name='header' /><slot /></section>" },
+        ElButton: { props: ["disabled"], template: "<button :disabled='disabled'><slot /></button>" },
+        ElPopover: { template: "<div><slot name='reference' /><slot /></div>" },
+        ElTable: defineComponent({
+          props: { data: { type: Array<StoneSourceRow>, default: () => [] } },
+          setup(props, { slots }) {
+            provide(tableRows, () => props.data.filter(row => row.hrid === first.hrid || row.hrid === second.hrid))
+            return () => h("div", slots.default?.())
+          }
+        }),
+        ElTableColumn: defineComponent({
+          props: { label: String },
+          setup(props, { slots }) {
+            const rows = inject<() => StoneSourceRow[]>(tableRows, () => [])
+            return () => h("div", rows().map((row) => {
+              if (props.label === "装备买价") equipmentRows.set(row.hrid, row.buyPrice)
+              return h("div", { "data-equipment": row.hrid }, slots.default?.({ row }))
+            }))
+          }
+        })
+      }
+    }
+  })
+  try {
+    const resetAll = () => wrapper.findAll("button").find(button => button.text() === "重置全部装备自定义")!
+    const resetFirst = () => wrapper.find(`[data-equipment="${first.hrid}"]`).findAll("button").find(button => button.text() === "重置此装备自定义")!
+    expect(equipmentRows.get(first.hrid)).toBe(123)
+    expect(equipmentRows.get(second.hrid)).toBe(456)
+
+    await resetFirst().trigger("click")
+    expect(equipmentRows.get(first.hrid)).toBeCloseTo(first.buyPrice)
+    expect(equipmentRows.get(second.hrid)).toBe(456)
+    expect(resetFirst().attributes("disabled")).toBeDefined()
+    await vi.waitFor(() => {
+      for (const [key, value] of Object.entries(overrides)) {
+        expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ [second.hrid]: value[second.hrid] })
+      }
+    })
+
+    await resetAll().trigger("click")
+    expect(equipmentRows.get(second.hrid)).toBeCloseTo(second.buyPrice)
+    expect(resetAll().attributes("disabled")).toBeDefined()
+    await vi.waitFor(() => {
+      for (const key of Object.keys(overrides)) expect(JSON.parse(localStorage.getItem(key)!)).toEqual({})
+    })
+    for (const [key, value] of Object.entries(settings)) expect(JSON.parse(localStorage.getItem(key)!)).toEqual(value)
+  } finally {
+    wrapper.unmount()
+    for (const key of Object.keys(stored)) localStorage.removeItem(key)
+  }
+}, 30000)
