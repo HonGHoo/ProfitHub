@@ -397,9 +397,12 @@ function priceSourceLabel(source: string, status: MaterialPriceSelection) {
   return `${t("市场价")} · ${priceStatusLabel(status)}`
 }
 
-function materialPriceStatusOf(sourceHrid: string, materialHrid: string): MaterialPriceSelection {
-  const status = materialPriceStatusOverrides.value[sourceHrid]?.[materialHrid] ?? gameStore.buyStatus
+function normalizeMaterialPriceStatus(status: MaterialPriceSelection): MaterialPriceSelection {
   return status === PriceStatus.BID || status === PriceStatus.BID_HIGH ? PriceStatus.BID : status === PriceStatus.ASK_LOW ? PriceStatus.ASK : status
+}
+
+function materialPriceStatusOf(sourceHrid: string, materialHrid: string): MaterialPriceSelection {
+  return normalizeMaterialPriceStatus(materialPriceStatusOverrides.value[sourceHrid]?.[materialHrid] ?? gameStore.buyStatus)
 }
 
 function setMaterialPriceStatus(sourceHrid: string, materialHrid: string, status: MaterialPriceSelection) {
@@ -421,9 +424,14 @@ function hasCustomMaterialPrice(sourceHrid: string) {
 }
 
 function hasSelectedPrice(row: StoneSourceRow) {
-  return hasCustomMaterialPrice(row.hrid)
-    || Object.keys(materialPriceStatusOverrides.value[row.hrid] ?? {}).length > 0
-    || (craftMode.value && row.useCraft === true)
+  if (hasCustomMaterialPrice(row.hrid)) return true
+
+  const marketStatus = normalizeMaterialPriceStatus(gameStore.buyStatus)
+  const globalStatus = craftMode.value
+    ? marketStatus === PriceStatus.BID ? "CRAFT_BID" : "CRAFT_ASK"
+    : marketStatus
+  const overrides: Record<string, MaterialPriceSelection> = materialPriceStatusOverrides.value[row.hrid] ?? {}
+  return Object.values(overrides).some(status => normalizeMaterialPriceStatus(status) !== globalStatus)
 }
 
 function hasMissingMaterialPrice(row: StoneSourceRow) {
