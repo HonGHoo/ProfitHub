@@ -426,10 +426,8 @@ function hasCustomMaterialPrice(sourceHrid: string) {
 function hasSelectedPrice(row: StoneSourceRow) {
   if (hasCustomMaterialPrice(row.hrid)) return true
 
-  const marketStatus = normalizeMaterialPriceStatus(gameStore.buyStatus)
-  const globalStatus = craftMode.value
-    ? marketStatus === PriceStatus.BID ? "CRAFT_BID" : "CRAFT_ASK"
-    : marketStatus
+  // 买材料自制仍默认按全局市场报价购买材料。
+  const globalStatus = normalizeMaterialPriceStatus(gameStore.buyStatus)
   const overrides: Record<string, MaterialPriceSelection> = materialPriceStatusOverrides.value[row.hrid] ?? {}
   return Object.values(overrides).some(status => normalizeMaterialPriceStatus(status) !== globalStatus)
 }

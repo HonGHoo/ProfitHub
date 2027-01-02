@@ -115,7 +115,7 @@ it("renders full costs and updates the per-stone equation after a custom equipme
   wrapper.unmount()
 })
 
-it("resets one or all equipment price overrides through the page buttons", async () => {
+it("resets equipment overrides and clears the highlight when material pricing matches the global setting", async () => {
   const { default: StonePage } = await import("@/pages/stone/index.vue")
   const options = { catalystRank: 1, sellTaxFactor: 0.96, includeRare: true, craftMode: true }
   const defaultRows = compute(options).rows.filter(row => row.useCraft && row.craftBreakdown)
@@ -193,6 +193,17 @@ it("resets one or all equipment price overrides through the page buttons", async
       for (const key of Object.keys(overrides)) expect(JSON.parse(localStorage.getItem(key)!)).toEqual({})
     })
     for (const [key, value] of Object.entries(settings)) expect(JSON.parse(localStorage.getItem(key)!)).toEqual(value)
+
+    const firstEquipment = () => wrapper.find(`[data-equipment="${first.hrid}"]`)
+    const marketSide = (index: number) => firstEquipment().find(".price-status-buttons").findAll("button")[index]
+    await marketSide(1).trigger("click")
+    expect(firstEquipment().find(".custom-price-name").exists()).toBe(true)
+    await marketSide(0).trigger("click")
+    expect(firstEquipment().find(".custom-price-name").exists()).toBe(false)
+    expect(equipmentRows.get(first.hrid)).toBeCloseTo(first.buyPrice)
+    await vi.waitFor(() => {
+      expect(JSON.parse(localStorage.getItem("stone-material-price-status-overrides")!)).toEqual({ [first.hrid]: { [firstMaterial]: "ASK" } })
+    })
   } finally {
     wrapper.unmount()
     for (const key of Object.keys(stored)) localStorage.removeItem(key)
