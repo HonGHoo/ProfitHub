@@ -420,6 +420,12 @@ function hasCustomMaterialPrice(sourceHrid: string) {
   return Object.hasOwn(sourcePriceOverrides.value, sourceHrid) || Object.keys(materialPriceOverrides.value[sourceHrid] ?? {}).length > 0
 }
 
+function hasSelectedPrice(row: StoneSourceRow) {
+  return hasCustomMaterialPrice(row.hrid)
+    || Object.keys(materialPriceStatusOverrides.value[row.hrid] ?? {}).length > 0
+    || (craftMode.value && row.useCraft === true)
+}
+
 function hasMissingMaterialPrice(row: StoneSourceRow) {
   return row.craftBreakdown?.items.some(item => item.missingMarketPrice && !item.customPrice) ?? false
 }
@@ -522,8 +528,12 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
           <span>{{ itemName(belt.hrid) }} +{{ belt.level }}</span>
           <span>{{ t('{0} 个槽', [belt.slots]) }}</span>
           <span>{{ t('符石威力 +{0}', [Format.percent(belt.power)]) }}</span>
-          <el-tag v-if="belt.prosperity" type="success">{{ t('Prosperity') }} {{ Format.percent(belt.prosperity, 3) }}</el-tag>
-          <el-tag v-if="belt.conservation" type="success">{{ t('Conservation') }} {{ Format.percent(belt.conservation, 3) }}</el-tag>
+          <el-tag v-if="belt.prosperity" type="success">
+            {{ t('Prosperity') }} {{ Format.percent(belt.prosperity, 3) }}
+          </el-tag>
+          <el-tag v-if="belt.conservation" type="success">
+            {{ t('Conservation') }} {{ Format.percent(belt.conservation, 3) }}
+          </el-tag>
         </template>
         <span v-else>{{ t('未装备腰带') }}</span>
       </div>
@@ -657,7 +667,7 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
                   >
                     <ItemIcon v-if="catalystHridOf(row)" :hrid="catalystHridOf(row)!" :width="22" :height="22" />
                     <ItemIcon :hrid="row.hrid" :width="20" :height="20" />
-                    <span>{{ itemName(row.hrid) }}</span>
+                    <span :class="{ 'custom-price-name': hasSelectedPrice(row) }">{{ itemName(row.hrid) }}</span>
                     <span v-if="row.buyPrice < 0" class="missing-price-marker">[{{ t('缺') }}]</span>
                     <span v-else-if="hasCustomMaterialPrice(row.hrid)" class="custom-price-marker">[{{ t('自') }}]</span>
                     <span v-else-if="row.marketAsk < 0 || hasMissingMaterialPrice(row)" class="missing-price-marker">[{{ t('缺') }}]</span>
@@ -1001,8 +1011,12 @@ watch(sourcePriceOverrides, () => compute(), { deep: true })
   border-bottom: 1px dashed var(--el-color-primary-light-3);
 }
 
+.custom-price-name,
 .custom-price-marker {
   color: var(--el-color-success);
+}
+
+.custom-price-marker {
   font-weight: 700;
 }
 
